@@ -5,7 +5,7 @@ Cross-platform Rust parser and CLI for BLE TPMS advertisement payloads.
 This project intentionally focuses on the portable parsing layer:
 
 - parse raw BLE manufacturer data;
-- monitor BLE advertisements and parse supported TPMS packets;
+- scan BLE advertisements and parse supported TPMS packets;
 - expose a small Rust library for reuse by other applications;
 - provide a CLI that prints plain JSON for debugging;
 - keep Victron/Venus OS D-Bus and UI integration out of the parser.
@@ -33,33 +33,34 @@ Manufacturer data layout:
 | 17 | 1 | Alarm/status byte |
 
 Wheel position is not encoded in the payload. Applications should map
-`sensor_key` values to vehicle wheel positions in their own configuration.
+`sensor_id_hex` values to vehicle wheel positions in their own configuration.
 
 ## Usage
 
-Monitor nearby BLE TPMS advertisements:
+Scan nearby BLE TPMS advertisements with the CLI:
 
 ```sh
-cargo run -- monitor
+cargo run --features "cli scanner" -- monitor
 ```
 
-The monitor prints one compact JSON object per discovered or changed TPMS
-reading:
+The `monitor` command prints one compact JSON object per discovered or changed
+TPMS observation. Each observation includes the raw manufacturer data and the
+parsed reading:
 
 ```json
-{"observed_at_unix_ms":1783500000000,"peripheral_address":"AA:BB:CC:DD:EE:FF","local_name":"TPMS2_225C0A","rssi":-64,"reading":{"manufacturer_id":256,"sensor_key":"129234202349210","sensor_id_hex":"81EACA225C0A","pressure_bar":6.14278,"temperature_c":31.07,"battery_percent":100,"alarm":0}}
+{"observed_at_unix_ms":1783500000000,"peripheral_address":"AA:BB:CC:DD:EE:FF","local_name":"TPMS2_225C0A","rssi":-64,"manufacturer_data_hex":"000181EACA225C0A865F0900230C00006400","reading":{"manufacturer_id":256,"sensor_id_hex":"81EACA225C0A","pressure_bar":6.14278,"temperature_c":31.07,"battery_percent":100,"alarm":0}}
 ```
 
 Parse one captured manufacturer data payload:
 
 ```sh
-cargo run -- "000181EACA225C0A865F0900230C00006400"
+cargo run --features cli -- "000181EACA225C0A865F0900230C00006400"
 ```
 
 or:
 
 ```sh
-printf "000181EACA225C0A865F0900230C00006400" | cargo run
+printf "000181EACA225C0A865F0900230C00006400" | cargo run --features cli
 ```
 
 Example output:
@@ -67,7 +68,6 @@ Example output:
 ```json
 {
   "manufacturer_id": 256,
-  "sensor_key": "129234202349210",
   "sensor_id_hex": "81EACA225C0A",
   "pressure_bar": 6.14278,
   "temperature_c": 31.07,
@@ -76,21 +76,35 @@ Example output:
 }
 ```
 
-`monitor` uses the system Bluetooth adapter. On macOS, allow Bluetooth access
-when prompted.
+The scanner uses the system Bluetooth adapter. On macOS, allow Bluetooth access
+when prompted. The CLI command is named `monitor` because it runs continuously,
+but the library module is `ble_scanner`.
 
 ## Build Profiles
 
-Default build includes the headless BLE monitor:
+Default build includes only the parser library:
 
 ```sh
 cargo build
 ```
 
-Parser-only build excludes Bluetooth monitor dependencies:
+The parser-only build excludes CLI, JSON, Bluetooth, and async runtime
+dependencies:
 
 ```sh
 cargo build --no-default-features
+```
+
+Build the CLI parser:
+
+```sh
+cargo build --features cli
+```
+
+Build the headless BLE scanner CLI:
+
+```sh
+cargo build --features "cli scanner"
 ```
 
 ## Development

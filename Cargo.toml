@@ -10,13 +10,20 @@ keywords = ["tpms", "ble", "bluetooth", "parser"]
 categories = ["command-line-utilities", "parser-implementations"]
 
 [features]
-default = ["monitor"]
-monitor = ["dep:btleplug", "dep:tokio"]
+default = []
+cli = ["serde", "dep:serde_json"]
+scanner = ["dep:btleplug", "dep:tokio"]
+serde = ["dep:serde"]
+
+[[bin]]
+name = "tpms-ble-parser"
+path = "src/main.rs"
+required-features = ["cli"]
 
 [dependencies]
 btleplug = { version = "0.11", optional = true }
-serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
+serde = { version = "1.0", features = ["derive"], optional = true }
+serde_json = { version = "1.0", optional = true }
 thiserror = "2.0"
 tokio = { version = "1.48", features = ["macros", "rt-multi-thread", "time"], optional = true }
 

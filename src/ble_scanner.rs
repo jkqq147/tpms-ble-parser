@@ -1,44 +1,55 @@
 use std::collections::HashMap;
-use std::error::Error;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, SystemTimeError, UNIX_EPOCH};
 
 use btleplug::api::{Central, Manager as _, Peripheral as _, ScanFilter};
 use btleplug::platform::Manager;
-use serde::Serialize;
+use thiserror::Error;
 use tokio::time::sleep;
 
 use crate::tpms::{parse_manufacturer_data, TpmsReading};
 
-pub const MONITOR_REPEAT_INTERVAL: Duration = Duration::from_secs(30);
-pub const SCAN_POLL_INTERVAL: Duration = Duration::from_secs(1);
+pub const SCANNER_REPEAT_INTERVAL: Duration = Duration::from_secs(30);
+pub const SCANNER_POLL_INTERVAL: Duration = Duration::from_secs(1);
 
-pub type MonitorResult<T> = Result<T, Box<dyn Error + Send + Sync>>;
+pub type ScannerResult<T> = Result<T, ScannerError>;
+
+#[derive(Debug, Error)]
+pub enum ScannerError {
+    #[error("bluetooth error: {0}")]
+    Bluetooth(#[from] btleplug::Error),
+    #[error("no Bluetooth adapter found")]
+    NoBluetoothAdapter,
+    #[error("system time is before Unix epoch: {0}")]
+    SystemTime(#[from] SystemTimeError),
+}
 
 #[derive(Debug, Clone)]
 struct CachedReading {
     reading: TpmsReading,
-    last_printed: Instant,
+    last_emitted: Instant,
 }
 
-#[derive(Debug, Clone, Serialize)]
-pub struct MonitorEvent {
+#[derive(Debug, Clone)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+pub struct TpmsObservation {
     pub observed_at_unix_ms: u128,
     pub peripheral_address: String,
     pub local_name: Option<String>,
     pub rssi: Option<i16>,
+    pub manufacturer_data_hex: String,
     pub reading: TpmsReading,
 }
 
-pub async fn run_tpms_monitor<F>(mut on_event: F) -> MonitorResult<()>
+pub async fn run_tpms_scanner<F>(mut on_observation: F) -> ScannerResult<()>
 where
-    F: FnMut(MonitorEvent),
+    F: FnMut(TpmsObservation),
 {
     let manager = Manager::new().await?;
     let adapters = manager.adapters().await?;
     let central = adapters
         .into_iter()
         .next()
-        .ok_or("no Bluetooth adapter found")?;
+        .ok_or(ScannerError::NoBluetoothAdapter)?;
 
     central.start_scan(ScanFilter::default()).await?;
 
@@ -60,10 +71,10 @@ where
 
                 let now = Instant::now();
                 let should_emit = readings
-                    .get(&reading.sensor_key)
+                    .get(&reading.sensor_id_hex)
                     .map(|cached| {
                         cached.reading != reading
-                            || now.duration_since(cached.last_printed) >= MONITOR_REPEAT_INTERVAL
+                            || now.duration_since(cached.last_emitted) >= SCANNER_REPEAT_INTERVAL
                     })
                     .unwrap_or(true);
 
@@ -71,24 +82,33 @@ where
                     continue;
                 }
 
-                on_event(MonitorEvent {
+                on_observation(TpmsObservation {
                     observed_at_unix_ms: SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis(),
                     peripheral_address: properties.address.to_string(),
                     local_name: properties.local_name.clone(),
                     rssi: properties.rssi,
+                    manufacturer_data_hex: hex_upper(&manufacturer_data),
                     reading: reading.clone(),
                 });
 
                 readings.insert(
-                    reading.sensor_key.clone(),
+                    reading.sensor_id_hex.clone(),
                     CachedReading {
                         reading,
-                        last_printed: now,
+                        last_emitted: now,
                     },
                 );
             }
         }
 
-        sleep(SCAN_POLL_INTERVAL).await;
+        sleep(SCANNER_POLL_INTERVAL).await;
     }
+}
+
+fn hex_upper(bytes: &[u8]) -> String {
+    bytes
+        .iter()
+        .map(|byte| format!("{byte:02X}"))
+        .collect::<Vec<_>>()
+        .join("")
 }

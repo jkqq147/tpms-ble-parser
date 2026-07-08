@@ -1,11 +1,11 @@
 use std::env;
 use std::io::{self, Read};
 
-#[cfg(feature = "monitor")]
-use tpms_ble_parser::ble_monitor::{run_tpms_monitor, MonitorResult};
+#[cfg(feature = "scanner")]
+use tpms_ble_parser::ble_scanner::{run_tpms_scanner, ScannerResult};
 use tpms_ble_parser::tpms::parse_hex_manufacturer_data;
 
-#[cfg(feature = "monitor")]
+#[cfg(feature = "scanner")]
 #[tokio::main]
 async fn main() {
     let mut args = env::args().skip(1);
@@ -21,12 +21,12 @@ async fn main() {
     }
 }
 
-#[cfg(not(feature = "monitor"))]
+#[cfg(not(feature = "scanner"))]
 fn main() {
     let mut args = env::args().skip(1);
     match args.next().as_deref() {
         Some("monitor") => {
-            eprintln!("monitor support is disabled; rebuild with --features monitor");
+            eprintln!("BLE scanner support is disabled; rebuild with --features scanner");
             std::process::exit(2);
         }
         Some(input) => parse_and_print(input),
@@ -59,13 +59,13 @@ fn parse_and_print(input: &str) {
     }
 }
 
-#[cfg(feature = "monitor")]
-async fn run_monitor() -> MonitorResult<()> {
+#[cfg(feature = "scanner")]
+async fn run_monitor() -> ScannerResult<()> {
     eprintln!("scanning BLE advertisements for TPMS manufacturer data; press Ctrl-C to stop");
-    run_tpms_monitor(|event| {
+    run_tpms_scanner(|observation| {
         println!(
             "{}",
-            serde_json::to_string(&event).expect("TPMS monitor event must serialize")
+            serde_json::to_string(&observation).expect("TPMS observation must serialize")
         );
     })
     .await

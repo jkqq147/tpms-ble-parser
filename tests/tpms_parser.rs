@@ -10,7 +10,6 @@ fn parses_real_tpms2_manufacturer_data() {
     let reading = parse_hex_manufacturer_data(TPMS2_MANUFACTURER_DATA).unwrap();
 
     assert_eq!(reading.manufacturer_id, SUPPORTED_MANUFACTURER_ID);
-    assert_eq!(reading.sensor_key, "129234202349210");
     assert_eq!(reading.sensor_id_hex, "81EACA225C0A");
     assert_eq!(reading.wheel, None);
     assert!((reading.pressure_bar - 6.14278).abs() < f32::EPSILON);
@@ -22,7 +21,7 @@ fn parses_real_tpms2_manufacturer_data() {
 #[test]
 fn can_apply_external_wheel_mapping() {
     let mappings = [SensorMapping {
-        sensor_key: "129234202349210",
+        sensor_id_hex: "81EACA225C0A",
         wheel: WheelPosition::FrontRight,
     }];
 
@@ -37,7 +36,7 @@ fn accepts_spaced_colon_or_dash_separated_hex() {
         parse_hex_manufacturer_data("00:01 81-EA-CA-22-5C-0A 86 5F 09 00 23 0C 00 00 64 00")
             .unwrap();
 
-    assert_eq!(reading.sensor_key, "129234202349210");
+    assert_eq!(reading.sensor_id_hex, "81EACA225C0A");
     assert_eq!(reading.battery_percent, 100);
 }
 

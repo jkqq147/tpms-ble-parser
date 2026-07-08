@@ -1,12 +1,12 @@
-use serde::Serialize;
 use thiserror::Error;
 
 pub const SUPPORTED_MANUFACTURER_ID: u16 = 0x0100;
 pub const MANUFACTURER_DATA_LEN: usize = 18;
 pub const PAYLOAD_LEN: usize = 16;
 
-#[derive(Debug, Clone, Copy, Eq, PartialEq, Serialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Clone, Copy, Eq, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
 pub enum WheelPosition {
     FrontLeft,
     FrontRight,
@@ -16,16 +16,16 @@ pub enum WheelPosition {
 
 #[derive(Debug, Clone, Eq, PartialEq)]
 pub struct SensorMapping {
-    pub sensor_key: &'static str,
+    pub sensor_id_hex: &'static str,
     pub wheel: WheelPosition,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct TpmsReading {
     pub manufacturer_id: u16,
-    pub sensor_key: String,
     pub sensor_id_hex: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
     pub wheel: Option<WheelPosition>,
     pub pressure_bar: f32,
     pub temperature_c: f32,
@@ -53,7 +53,7 @@ pub fn parse_hex_manufacturer_data_with_map(
     mappings: &[SensorMapping],
 ) -> Result<TpmsReading, TpmsParseError> {
     let mut reading = parse_hex_manufacturer_data(input)?;
-    reading.wheel = lookup_wheel(&reading.sensor_key, mappings);
+    reading.wheel = lookup_wheel(&reading.sensor_id_hex, mappings);
     Ok(reading)
 }
 
@@ -89,7 +89,6 @@ pub fn parse_payload(manufacturer_id: u16, payload: &[u8]) -> Result<TpmsReading
 
     Ok(TpmsReading {
         manufacturer_id,
-        sensor_key: sensor_key(&payload[0..6]),
         sensor_id_hex: hex_upper(&payload[0..6]),
         wheel: None,
         pressure_bar: pressure_raw as f32 * 0.00001,
@@ -99,15 +98,11 @@ pub fn parse_payload(manufacturer_id: u16, payload: &[u8]) -> Result<TpmsReading
     })
 }
 
-pub fn lookup_wheel(sensor_key: &str, mappings: &[SensorMapping]) -> Option<WheelPosition> {
+pub fn lookup_wheel(sensor_id_hex: &str, mappings: &[SensorMapping]) -> Option<WheelPosition> {
     mappings
         .iter()
-        .find(|mapping| mapping.sensor_key == sensor_key)
+        .find(|mapping| mapping.sensor_id_hex == sensor_id_hex)
         .map(|mapping| mapping.wheel)
-}
-
-fn sensor_key(bytes: &[u8]) -> String {
-    bytes.iter().map(u8::to_string).collect()
 }
 
 fn hex_upper(bytes: &[u8]) -> String {

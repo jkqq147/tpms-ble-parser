@@ -1,3 +1,3 @@
-#[cfg(feature = "monitor")]
-pub mod ble_monitor;
+#[cfg(feature = "scanner")]
+pub mod ble_scanner;
 pub mod tpms;

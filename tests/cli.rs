@@ -1,3 +1,5 @@
+#![cfg(feature = "cli")]
+
 use assert_cmd::Command;
 use predicates::str::contains;
 
@@ -11,7 +13,6 @@ fn cli_prints_json_for_manufacturer_data_argument() {
         .arg(TPMS2_MANUFACTURER_DATA)
         .assert()
         .success()
-        .stdout(contains("\"sensor_key\": \"129234202349210\""))
         .stdout(contains("\"sensor_id_hex\": \"81EACA225C0A\""))
         .stdout(contains("\"pressure_bar\": 6.14278"))
         .stdout(contains("\"temperature_c\": 31.07"))
