@@ -1,0 +1,25 @@
+[package]
+name = "tpms-ble-parser"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Cross-platform parser and CLI for BLE TPMS advertisement payloads"
+repository = "https://github.com/your-org/tpms-ble-parser"
+readme = "README.md"
+keywords = ["tpms", "ble", "bluetooth", "parser"]
+categories = ["command-line-utilities", "parser-implementations"]
+
+[features]
+default = ["monitor"]
+monitor = ["dep:btleplug", "dep:tokio"]
+
+[dependencies]
+btleplug = { version = "0.11", optional = true }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "2.0"
+tokio = { version = "1.48", features = ["macros", "rt-multi-thread", "time"], optional = true }
+
+[dev-dependencies]
+assert_cmd = "2.0"
+predicates = "3.1"
